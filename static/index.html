@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Scheduling assistant</title>
+<style>
+  body{font-family:system-ui,-apple-system,sans-serif;max-width:680px;margin:32px auto;padding:0 16px;background:#f7f7f8;color:#111}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:#666;font-size:14px;margin:0 0 16px}
+  #log{background:#fff;border:1px solid #e3e3e6;border-radius:12px;padding:16px;min-height:420px;max-height:65vh;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+  .msg{max-width:85%;padding:10px 14px;border-radius:14px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}
+  .user{align-self:flex-end;background:#2563eb;color:#fff;border-bottom-right-radius:4px}
+  .assistant{align-self:flex-start;background:#f0f0f2;border-bottom-left-radius:4px}
+  .tools{align-self:flex-start;color:#888;font-size:12px;margin:-6px 0 0 4px}
+  .typing{color:#888;font-style:italic}
+  form{display:flex;gap:8px;margin-top:12px}
+  input{flex:1;padding:11px 14px;border:1px solid #d4d4d8;border-radius:10px;font-size:15px}
+  button{padding:11px 20px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-size:15px;cursor:pointer}
+  button:disabled{opacity:.5;cursor:default}
+</style></head>
+<body>
+<h1>Scheduling assistant</h1>
+<p class="sub">Book, list, cancel, or reschedule cal.com events by chatting. I confirm the details before changing anything.</p>
+<div id="log"></div>
+<form id="f"><input id="in" placeholder="Book a 30 min call tomorrow at 2pm..." autocomplete="off"><button id="send">Send</button></form>
+<script>
+const log=document.getElementById('log'),form=document.getElementById('f'),
+      input=document.getElementById('in'),send=document.getElementById('send');
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function md(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');}
+function add(cls,html){const d=document.createElement('div');d.className=cls;d.innerHTML=html;
+  log.appendChild(d);log.scrollTop=log.scrollHeight;return d;}
+add('msg assistant','Hi! Ask me to book, list, cancel, or reschedule. Try: "What slots are open tomorrow?"');
+form.onsubmit=async e=>{e.preventDefault();const text=input.value.trim();if(!text)return;
+  input.value='';add('msg user',esc(text));
+  const typing=add('msg assistant typing','Thinking...');
+  send.disabled=true;
+  try{
+    const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({message:text})});
+    const d=await r.json();
+    typing.remove();
+    if(d.tool_calls&&d.tool_calls.length)
+      add('tools','tools called: '+d.tool_calls.map(t=>t.tool).join(', '));
+    add('msg assistant',md(d.reply||'(no reply)'));
+  }catch(err){typing.remove();add('msg assistant','Request failed: '+esc(String(err)));}
+  send.disabled=false;input.focus();};
+input.focus();
+</script>
+</body></html>
